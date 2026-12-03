@@ -5,7 +5,6 @@
  *   → 운행 중(서비스별 강점): 카드가 가로로 흐름 → 종점: 문의 → 푸터
  * 스크롤은 브라우저 기본 그대로. 노선의 "현재 위치"는 늘 화면 높이 60% 지점 (버스가 읽는 자리를 앞서 감)
  */
-import './style.css';
 import { SERVICE_COPY } from '../service-preview/copy.js';
 import { createViz } from './viz.js';
 
@@ -189,29 +188,54 @@ vizzes.forEach((v) => io.observe(v.cv));
 // ── 운행 중(서비스별 강점): 세로 스크롤 → 가로 이동 ──
 const field = $('.b-field'), track = $('.b-track'), cards = $$('.b-card'), fBar = $('.b-field-bar'), fN = $('.b-fc-n');
 const media = cards.map((c) => $('video, img', c)); // 카드 그림: 영상(없으면 사진)
+// 영상 위의 효과는 값이 바뀔 때만 쓰고, 다 열린 뒤에는 아예 걷어 냄.
+// 잘라내기(clip-path)·반투명(opacity)이 걸려 있으면 브라우저가 영상 프레임마다 별도 합성을 거쳐 재생이 버벅임(특히 창 모드) → 다 열린 카드는 모서리 둥글림(border-radius)만 남겨 영상이 가볍게 그려지게 함
+const mediaBox = cards.map((c) => $('.b-card-media', c)), sty = new Map();
+const put = (el, k, v) => { let m = sty.get(el); if (!m) sty.set(el, m = {}); if (m[k] !== v) { m[k] = v; el.style[k] = v; } };
 function updateField() {
-  if (W <= 860) { cards.forEach((c, i) => { const r = c.getBoundingClientRect(), t = clamp((H - r.top) / (H * 0.9)); const img = media[i]; img.style.transform = `scale(${(1.1 - 0.1 * t).toFixed(3)})`; $('.b-card-media', c).style.clipPath = `inset(${((1 - t) * 14).toFixed(1)}% ${((1 - t) * 10).toFixed(1)}% round 22px)`; }); return; }
+  if (W <= 860) { cards.forEach((c, i) => { const r = c.getBoundingClientRect(), t = clamp((H - r.top) / (H * 0.5)); put(c, 'opacity', ''); /* 가로 배치에서 남은 반투명을 지움 */ put(media[i], 'transform', t >= 1 ? 'none' : `scale(${(1.1 - 0.1 * t).toFixed(3)})`); put(mediaBox[i], 'clipPath', t >= 1 ? 'none' : `inset(${((1 - t) * 14).toFixed(1)}% ${((1 - t) * 10).toFixed(1)}% round 22px)`); }); return; }
   const r = field.getBoundingClientRect(), span = field.offsetHeight - H, p = clamp(-r.top / span);
   const dist = track.scrollWidth - W; track.style.transform = `translate3d(${(-p * dist).toFixed(1)}px,0,0)`;
   fBar.style.setProperty('--p', p.toFixed(4)); fN.textContent = '0' + Math.min(3, 1 + Math.floor(p * 2.999));
   cards.forEach((c, i) => { // 화면 가운데로 올수록 영상이 열리고 확대가 풀림
-    const cr = c.getBoundingClientRect(), cx = (cr.left + cr.width / 2 - W / 2) / W, t = clamp(1 - Math.abs(cx) * 1.25);
-    media[i].style.transform = `translate3d(${(cx * -4).toFixed(2)}%,0,0) scale(${(1.12 - 0.12 * t).toFixed(3)})`;
-    $('.b-card-media', c).style.clipPath = `inset(${((1 - t) * 12).toFixed(1)}% ${((1 - t) * 8).toFixed(1)}% round 28px)`;
-    c.style.opacity = (0.35 + 0.65 * t).toFixed(3);
+    // 가운데 근처(어긋남 12% 이내)에서는 완전히 열린 상태로 고정 → 효과를 걷어 냄
+    const cr = c.getBoundingClientRect(), cx = (cr.left + cr.width / 2 - W / 2) / W, t = clamp((1 - Math.abs(cx) * 1.25) / 0.85), open = t >= 1;
+    put(media[i], 'transform', open ? 'none' : `translate3d(${(cx * -4).toFixed(2)}%,0,0) scale(${(1.12 - 0.12 * t).toFixed(3)})`);
+    put(mediaBox[i], 'clipPath', open ? 'none' : `inset(${((1 - t) * 12).toFixed(1)}% ${((1 - t) * 8).toFixed(1)}% round 28px)`);
+    put(c, 'opacity', open ? '' : (0.35 + 0.65 * t).toFixed(3));
   });
 }
 
 // 카드 영상: 화면에 60% 이상 들어온 카드만 재생. BMS 는 반복, BIT·BIS 는 한 번 재생 뒤 마지막 장면에 멈춤(벗어나면 처음으로 되감아 다음에 다시 재생).
-// 동작 줄이기에서는 재생하지 않고 대기 이미지(poster)만 보임.
+// 자동 재생이 안 되는 환경(동작 줄이기 설정, 절전 모드·브라우저 정책이 막은 경우)에서는 대기 이미지(poster) 위에 재생 버튼이 뜨고, 누르면 재생됨.
 const vids = media.filter((m) => m.tagName === 'VIDEO');
-if (vids.length && !reduce && 'IntersectionObserver' in window) {
-  const vio = new IntersectionObserver((es) => es.forEach((e) => {
-    const v = e.target.querySelector('video');
-    if (e.intersectionRatio >= 0.6) { const p = v.play(); if (p) p.catch(() => {}); }
-    else { v.pause(); if (!v.loop && e.intersectionRatio < 0.2 && v.currentTime > 0) v.currentTime = 0; }
-  }), { threshold: [0, 0.2, 0.6] });
-  vids.forEach((v) => vio.observe(v.parentElement));
+if (vids.length && 'IntersectionObserver' in window) {
+  const box = (v) => v.parentElement, blocked = (v) => box(v).classList.contains('is-blocked');
+  // 재생 시도. 브라우저가 막으면(NotAllowedError) 버튼을 띄움. 화면을 벗어나 멈추며 끊긴 경우(AbortError)는 막힌 게 아니므로 무시
+  const tryPlay = (v) => { const p = v.play(); if (p) p.then(() => box(v).classList.remove('is-blocked')).catch((err) => { if (err?.name === 'NotAllowedError') box(v).classList.add('is-blocked'); }); };
+  vids.forEach((v) => {
+    const b = document.createElement('button'); b.type = 'button'; b.className = 'b-play'; b.setAttribute('aria-label', '영상 재생');
+    b.innerHTML = '<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M7 4.5v15l13-7.5z" fill="currentColor"/></svg><span>PLAY</span>';
+    b.addEventListener('click', () => { if (v.ended) v.currentTime = 0; const p = v.play(); if (p) p.then(() => box(v).classList.remove('is-blocked')).catch(() => {}); });
+    box(v).appendChild(b); if (reduce) box(v).classList.add('is-blocked');
+  });
+  // 보이는 정도: 카드의 몇 %가 보이는지(frac)와 그 부분이 화면의 몇 %를 덮는지(cover).
+  // 창이 낮아 카드가 화면보다 크면 frac 은 60%에 못 미치므로(예: 820×450), 화면을 절반 이상 덮으면 보이는 것으로 침
+  const seen = (v) => {
+    const r = box(v).getBoundingClientRect(), vw = Math.max(0, Math.min(r.right, innerWidth) - Math.max(r.left, 0)), vh = Math.max(0, Math.min(r.bottom, innerHeight) - Math.max(r.top, 0)), a = vw * vh;
+    return r.width > 0 && r.height > 0 ? { frac: a / (r.width * r.height), cover: a / (innerWidth * innerHeight) } : { frac: 0, cover: 0 };
+  };
+  const check = (v) => {
+    const { frac, cover } = seen(v);
+    // 넉넉하게: 카드가 30%만 보여도(또는 화면의 1/4을 덮어도) 재생. 60%를 요구하면 작은 창에서는 딱 맞는 위치에 세워야만 재생되어, 영상이 보이는데도 멈춰 있는 구간이 길었음
+    if (frac >= 0.3 || cover >= 0.25) { if (!reduce && v.paused && !v.ended && !blocked(v)) tryPlay(v); }
+    else { if (!v.paused) v.pause(); if (reduce) box(v).classList.add('is-blocked'); if (!v.loop && frac < 0.05 && v.currentTime > 0) v.currentTime = 0; }
+  };
+  const vio = new IntersectionObserver((es) => es.forEach((e) => check(e.target.querySelector('video'))), { threshold: [0, 0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1] });
+  vids.forEach((v) => vio.observe(box(v)));
+  // 다시 확인: 위 관찰은 경계를 넘는 순간에만 불리므로(로딩 지연·창 크기 변경 뒤에는 안 불릴 수 있음) 1.2초마다, 그리고 창 크기가 바뀔 때 다시 봄
+  const sweep = () => { if (!document.hidden) vids.forEach(check); };
+  setInterval(sweep, 1200); addEventListener('resize', sweep);
 }
 
 // ── 프레임 ──
@@ -249,7 +273,8 @@ function frame(now) {
     updateField();
     if (!$('.b-terminal').classList.contains('is-in') && $('.b-terminal').getBoundingClientRect().top < H * 0.7) $('.b-terminal').classList.add('is-in');
     // 머리(로고·메뉴)가 파란 종점 위에 있을 때는 색 반전을 끄고 흰색 그대로 (반전하면 주황빛이 됨)
-    { const te = $('.b-terminal'), tr = te.getBoundingClientRect(); $('.b-head').classList.toggle('is-blue', te.classList.contains('is-in') && tr.top < 36 && tr.bottom > 36); }
+    // 어두운 영상 구간 위에서도 반전을 끔: 검정 위의 반전은 어차피 흰색이라 겉모습은 같고, 화면 전체를 다시 합성하는 부담(영상 버벅임)만 사라짐
+    { const te = $('.b-terminal'), tr = te.getBoundingClientRect(), fr = field.getBoundingClientRect(); $('.b-head').classList.toggle('is-blue', (te.classList.contains('is-in') && tr.top < 36 && tr.bottom > 36) || (fr.top <= 0 && fr.bottom > 110)); }
   }
   if (fine && !reduce) chars.forEach((c) => { const r = c.getBoundingClientRect(), dx = mx - (r.left + r.width / 2), dy = my - (r.top + r.height / 2), f = Math.exp(-(dx * dx + dy * dy) / (2 * 140 * 140)); c.style.transform = `translate3d(0,${(-f * 0.12 * r.height).toFixed(1)}px,0)`; c.style.color = f > 0.5 ? 'var(--blue)' : ''; });
   curTick?.(dt);
@@ -265,7 +290,24 @@ function fitType() { // 거대한 글자는 서체 폭에 맞춰 화면(칸) 너
 async function start() {
   await (document.fonts?.ready ?? Promise.resolve());
   fitType(); buildRoute(); ready = true;
-  addEventListener('resize', () => { fitType(); buildRoute(); vizzes.forEach((v) => v.resize()); });
+  // 창 크기를 바꿔도 보던 자리 유지: 섹션 높이가 화면 높이(vh)에 맞춰져 있어 창이 달라지면 문서 길이가 크게 변하는데,
+  // 브라우저는 스크롤 값(px)만 그대로 두므로 전혀 다른 섹션으로 밀려남(영상을 보다 창을 줄이면 영상이 화면에서 사라짐).
+  // → 화면 가운데에 있던 섹션과 그 안에서의 위치(비율)를 기억해 두었다가, 크기가 바뀌면 같은 자리로 되돌림
+  const blocks = [...document.querySelectorAll('main > section, footer')];
+  let anc = null, aw = innerWidth, ah = innerHeight;
+  const keep = () => {
+    if (innerWidth !== aw || innerHeight !== ah) return; // 크기가 바뀌는 중에 밀려난 위치는 기억하지 않음
+    const mid = innerHeight / 2;
+    for (const el of blocks) { const r = el.getBoundingClientRect(); if (r.height > 0 && r.top <= mid && r.bottom > mid) { anc = { el, f: (mid - r.top) / r.height }; return; } }
+  };
+  keep(); addEventListener('scroll', keep, { passive: true });
+  const restore = () => {
+    const wide = innerWidth !== aw; aw = innerWidth; ah = innerHeight;
+    // 휴대폰 주소창이 접히며 높이만 바뀌는 경우는 건드리지 않음
+    if (anc && (wide || fine)) { const r = anc.el.getBoundingClientRect(); scrollTo({ top: Math.max(0, scrollY + r.top + r.height * anc.f - innerHeight / 2), behavior: 'instant' }); }
+    keep();
+  };
+  addEventListener('resize', () => { fitType(); restore(); buildRoute(); vizzes.forEach((v) => v.resize()); });
   new ResizeObserver(() => buildRoute()).observe($('main'));
 }
 start(); requestAnimationFrame(frame);

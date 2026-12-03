@@ -11,6 +11,8 @@
     <!-- B안 "ROUTE": 이 페이지 자체가 하나의 버스 노선. 스크롤하면 버스가 노선을 따라 달리고, 정류장마다 서비스가 열림.
          구조: 인트로(로고) → 출발(히어로) → 정류장 1~4 (LIVEBUS·BMS·BIT·BIS) → 운행 중(서비스별 강점, 가로 갤러리) → 종점(문의) → 푸터.
          스크롤은 브라우저 기본 그대로(가로채지 않음). 동작: src/b/main.js, 모양: src/b/style.css -->
+    <!-- 모양(CSS)은 여기서 바로 불러옴: 스크립트(main.js) 안에서 불러오면 스크립트가 실행될 때까지 꾸밈 없는 화면(큰 로고·글자 나열)이 잠깐 보임 -->
+    <link rel="stylesheet" href="/src/b/style.css">
     <script>document.documentElement.classList.add('b-js');</script>
   </head>
   <body>

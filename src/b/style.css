@@ -185,6 +185,10 @@ section, .b-foot { position:relative; z-index:1; }
 .b-card-media { position:relative; overflow:hidden; border-radius:clamp(16px, 1.6vw, 28px); clip-path:inset(0 0 0 0 round 28px); }
 .b-card-media { background:#000; }
 .b-card-media img, .b-card-media video { display:block; width:100%; height:100%; object-fit:cover; transform-origin:50% 50%; will-change:transform; }
+/* 재생 버튼: 자동 재생이 안 될 때만 보임 (main.js 가 .is-blocked 를 붙임) */
+.b-play { position:absolute; left:50%; top:50%; transform:translate(-50%, -50%); display:none; align-items:center; gap:10px; padding:16px 26px 16px 22px; border:0; border-radius:999px; background:#fff; color:var(--ink); font:500 13px/1 var(--lab); letter-spacing:.2em; cursor:pointer; box-shadow:0 12px 30px rgba(0,0,0,.35); transition:background .3s, color .3s; }
+.b-card-media.is-blocked .b-play { display:inline-flex; }
+.b-play:hover, .b-play:focus-visible { background:var(--blue); color:#fff; }
 .b-card-body { display:flex; flex-direction:column; justify-content:space-between; padding:clamp(4px, 1vh, 16px) 0; }
 .b-card-code { margin:0; font:700 clamp(44px, 6vw, 120px)/.85 var(--disp); letter-spacing:-.05em; color:var(--acc); }
 .b-card-title { margin:auto 0 clamp(18px, 3vh, 36px); font:400 clamp(22px, 2.3vw, 44px)/1.12 var(--lab); letter-spacing:-.01em; }
