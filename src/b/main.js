@@ -142,7 +142,8 @@ let route = { len: 0, samples: [], stopLen: [] }, W = innerWidth, H = innerHeigh
 function buildRoute() {
   W = innerWidth; H = innerHeight;
   const mainEl = $('main'), mr = mainEl.getBoundingClientRect(), top = mr.top + scrollY;
-  svg.setAttribute('width', mr.width); svg.setAttribute('height', mainEl.scrollHeight); svg.style.height = mainEl.scrollHeight + 'px';
+  // 높이는 main 자체의 높이(mr.height)로. scrollHeight 로 재면 예전에 길게 잡아 둔 이 SVG 까지 포함돼, 화면이 좁아져 내용이 짧아져도 줄지 않고 푸터 아래에 빈 여백이 남음
+  const mh = Math.ceil(mr.height); svg.setAttribute('width', mr.width); svg.setAttribute('height', mh); svg.style.height = mh + 'px';
   const pts = anchors.map((a, i) => { const r = a.getBoundingClientRect(); let x = r.left + r.width / 2, y = r.top + scrollY - top + r.height / 2; if (i === 0) { x = r.left + 4; y = r.top + scrollY - top - 34; } return [x, y]; });
   // 운행 중(어두운 고정 무대)은 노선이 무대 왼쪽 가장자리로 지나감
   const mob = W <= 860;
